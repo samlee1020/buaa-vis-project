@@ -1,0 +1,14 @@
+.git
+.gitignore
+.idea
+.venv
+venv
+__pycache__
+*.py[cod]
+*.log
+*.xlsx
+node_modules
+scripts
+README.md
+data/*
+!data/dashboard.json

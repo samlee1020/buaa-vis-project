@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+      name="description"
+      content="基于 D3.js 与 Python 的匿名招聘市场多变量可视分析项目"
+    >
+    <title>职数镜像 | 匿名招聘市场可视分析</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="/vendor/html2canvas.min.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <div>
+          <p class="eyebrow">招聘市场多变量可视分析</p>
+          <h1>职数镜像</h1>
+          <p class="subtitle">匿名招聘市场的结构差异与薪资模式</p>
+          <p class="data-source">
+            数据来源：ChinaVis 2024 数据可视化竞赛赛道 1
+            “多变量招聘数据可视分析”数据集
+          </p>
+        </div>
+        <div class="header-note">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>430,611 条有效招聘记录</span>
+          <button
+            id="export-btn"
+            class="text-button export-button"
+            type="button"
+            data-html2canvas-ignore="true"
+          >
+            导出全景图
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- 研究目标 -->
+      <section class="intro section-shell">
+        <div>
+          <p class="section-kicker">研究目标</p>
+          <h2>招聘规模、薪资水平与结构多样性是否总是一致？</h2>
+        </div>
+        <p>
+          从市场集中度、薪资分布、职位多样性和群体相似性四个维度描述招聘结构。
+          城市与行业代码可在多个视图间联动，用于比较不同招聘群体的结构特征。
+        </p>
+      </section>
+
+      <!-- 数据概览 -->
+      <section class="section-shell metric-section" aria-labelledby="overview-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-index">数据概览</p>
+            <h2 id="overview-title">市场规模与数据边界</h2>
+          </div>
+          <p>统计清洗后的记录规模、类别数量及标准化薪资覆盖率。</p>
+        </div>
+        <div id="metric-grid" class="metric-grid" aria-live="polite"></div>
+      </section>
+
+      <!-- 市场集中度 + 薪资分布（两列网格） -->
+      <section class="section-shell chart-grid two-column" aria-labelledby="structure-title">
+        <!-- 长尾曲线 -->
+        <div class="chart-card">
+          <div class="card-heading">
+            <div>
+              <p class="section-index">市场集中度</p>
+              <h2 id="structure-title">少数头部与大量一次性类别</h2>
+            </div>
+            <div class="segmented-control" role="group" aria-label="排名曲线类别">
+              <button class="is-active" data-rank="job" type="button">职位</button>
+              <button data-rank="company" type="button">企业</button>
+            </div>
+          </div>
+          <p class="chart-note">双对数坐标。越靠右下降越长，说明类别越长尾。</p>
+          <div id="rank-chart" class="chart" role="img" aria-label="类别排名频次曲线"></div>
+          <p id="rank-insight" class="insight-line"></p>
+        </div>
+
+        <!-- 薪资直方图 -->
+        <div class="chart-card">
+          <div class="card-heading">
+            <div>
+              <p class="section-index">薪资分布</p>
+              <h2>标准化月薪分布</h2>
+            </div>
+            <span class="unit-pill">单位：千元/月</span>
+          </div>
+          <p class="chart-note">主图截取 99% 分位范围，极端值另行计数。</p>
+          <div id="salary-histogram" class="chart" role="img" aria-label="标准化月薪直方图"></div>
+          <p id="salary-insight" class="insight-line"></p>
+        </div>
+      </section>
+
+      <!-- 热力图单独占满一行 -->
+      <section class="section-shell chart-card full-card">
+        <div class="card-heading">
+          <h3>经验 × 学历 薪资中位数热力图</h3>
+          <span class="unit-pill">千元/月</span>
+        </div>
+        <p class="chart-note">颜色越深薪资越高，格内数字为中位数（K）。</p>
+        <div id="heatmap-chart" class="chart" style="min-height: 320px;"></div>
+      </section>
+
+      <!-- 分类比较（箱线图） -->
+      <section class="section-shell chart-card full-card" aria-labelledby="factor-title">
+        <div class="card-heading responsive-heading">
+          <div>
+            <p class="section-index">分类比较</p>
+            <h2 id="factor-title">不同要求下的薪资区间</h2>
+          </div>
+          <div class="control-row">
+            <label for="salary-factor">比较维度</label>
+            <select id="salary-factor">
+              <option value="experience">经验代码</option>
+              <option value="education">学历代码</option>
+            </select>
+          </div>
+        </div>
+        <p class="chart-note">
+          横线为四分位区间，圆点为中位数；分类代码没有预设高低顺序，按样本量排列。
+        </p>
+        <div id="factor-chart" class="chart factor-chart" role="img" aria-label="分类薪资四分位图"></div>
+      </section>
+
+      <!-- 群体结构分析（深色背景区域） -->
+      <section class="analysis-band">
+        <div class="section-shell">
+          <div class="section-heading light-heading">
+            <div>
+              <p class="section-index">群体结构</p>
+              <h2>从单项排名转向多变量结构</h2>
+            </div>
+            <div class="control-row dark-control">
+              <label for="dimension-select">分析对象</label>
+              <select id="dimension-select">
+                <option value="city">城市代码</option>
+                <option value="industry">行业代码</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="explore-grid">
+            <!-- 规模×薪资×多样性散点图 -->
+            <article class="chart-card dark-card">
+              <div class="card-heading">
+                <div>
+                  <h3>规模 × 薪资 × 多样性</h3>
+                  <p>点越大，职位结构越丰富；颜色表示聚类。</p>
+                </div>
+              </div>
+              <div id="landscape-chart" class="chart" role="img" aria-label="招聘规模薪资多样性散点图"></div>
+            </article>
+
+            <!-- PCA 聚类散点图 + 聚类解释 -->
+            <article class="chart-card dark-card">
+              <div class="card-heading">
+                <div>
+                  <h3>PCA 结构投影</h3>
+                  <p>位置相近表示综合招聘画像相似。</p>
+                </div>
+              </div>
+              <div id="cluster-chart" class="chart" role="img" aria-label="招聘群体 PCA 聚类图"></div>
+              <div id="cluster-summary" class="chart-note" style="margin-top: 16px; color: #aebbc9;"></div>
+            </article>
+          </div>
+
+          <!-- 单对象画像面板 -->
+          <div class="profile-panel">
+            <div class="profile-header">
+              <div>
+                <p class="section-index">当前选择</p>
+                <h3 id="profile-title">请选择一个城市代码</h3>
+              </div>
+              <button id="clear-selection" class="text-button" type="button">清除选择</button>
+            </div>
+            <div id="profile-summary" class="profile-summary"></div>
+            <div class="profile-grid">
+              <div>
+                <h4>相对位置</h4>
+                <p class="chart-note">各指标转换为当前维度中的百分位。</p>
+                <div id="profile-metrics" class="chart compact-chart" role="img" aria-label="所选群体指标百分位"></div>
+              </div>
+              <div>
+                <h4>要求构成</h4>
+                <p class="chart-note">显示样本量最大的匿名经验与学历代码。</p>
+                <div id="profile-composition" class="chart compact-chart" role="img" aria-label="所选群体经验与学历构成"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 双对比面板 -->
+          <div class="profile-panel" style="margin-top: 28px;">
+            <div class="profile-header">
+              <h3>城市/行业对比</h3>
+              <button id="refresh-compare" class="text-button" type="button">更新对比</button>
+            </div>
+            <div class="control-row" style="margin-bottom: 20px;">
+              <label>对比维度：</label>
+              <select id="compare-dimension">
+                <option value="city">城市</option>
+                <option value="industry">行业</option>
+              </select>
+              <select id="compare-a"></select>
+              <span> vs </span>
+              <select id="compare-b"></select>
+            </div>
+            <div id="compare-panel" style="display: grid; grid-template-columns: 1fr 1fr; gap: 32px;">
+              <div>
+                <h4 style="margin-bottom: 12px;">实体 A</h4>
+                <div id="compare-a-chart" class="chart compact-chart"></div>
+              </div>
+              <div>
+                <h4 style="margin-bottom: 12px;">实体 B</h4>
+                <div id="compare-b-chart" class="chart compact-chart"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 统计摘要 -->
+      <section class="section-shell findings" aria-labelledby="finding-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-index">统计摘要</p>
+            <h2 id="finding-title">招聘市场的主要结构特征</h2>
+          </div>
+          <p>综合市场集中度、薪资分布和群体画像得到的描述性统计结果。</p>
+        </div>
+        <div id="finding-grid" class="finding-grid"></div>
+      </section>
+
+      <!-- 分析说明 -->
+      <section class="section-shell methodology" aria-labelledby="method-title">
+        <div>
+          <p class="section-index">分析说明</p>
+          <h2 id="method-title">数据口径与解释限制</h2>
+        </div>
+        <ul id="method-notes"></ul>
+      </section>
+    </main>
+
+    <div
+      id="tooltip"
+      class="tooltip"
+      role="status"
+      aria-live="polite"
+      data-html2canvas-ignore="true"
+    ></div>
+
+    <footer>
+      <div class="section-shell footer-inner">
+        <span>数据范围：430,611 条有效招聘记录</span>
+        <span>匿名编码不对应公开的城市、行业或职位名称</span>
+      </div>
+    </footer>
+
+    <script src="/vendor/d3.min.js"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  </body>
+</html>
